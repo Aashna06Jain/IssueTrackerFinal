@@ -1,0 +1,65 @@
+package com.its.projectservice.controller;
+
+import com.its.projectservice.dto.*;
+import com.its.projectservice.service.ProjectService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/**
+ * REST endpoints for Project Service (section 7.2).
+ * GET /api/projects/{projectId}/issues will be added in Step 5 (inter-service communication).
+ */
+@RestController
+@RequestMapping("/api/projects")
+@Tag(name = "Project Service", description = "Create, view, update and delete projects")
+public class ProjectController {
+
+    @Autowired
+    private ProjectService projectService;
+
+    @Operation(summary = "Retrieve details of a specific project by project ID")
+    @GetMapping("/{projectId}")
+    public ResponseEntity<ProjectResponse> getProjectById(@PathVariable Integer projectId) {
+        return ResponseEntity.ok(projectService.getProjectById(projectId));
+    }
+
+    @Operation(summary = "Update details of a specific project by project ID")
+    @PutMapping("/{projectId}")
+    public ResponseEntity<ProjectResponse> updateProject(@PathVariable Integer projectId,
+                                                         @Valid @RequestBody ProjectRequest request) {
+        return ResponseEntity.ok(projectService.updateProject(projectId, request));
+    }
+
+    // Returns 200 with a descriptive message (Milestone 6: descriptive status messages)
+    @Operation(summary = "Delete a specific project by project ID")
+    @DeleteMapping("/{projectId}")
+    public ResponseEntity<String> deleteProject(@PathVariable Integer projectId) {
+        projectService.deleteProject(projectId);
+        return ResponseEntity.ok("Project deleted successfully with id: " + projectId);
+    }
+
+    @Operation(summary = "Retrieve a list of all projects")
+    @GetMapping
+    public ResponseEntity<List<ProjectResponse>> getAllProjects() {
+        return ResponseEntity.ok(projectService.getAllProjects());
+    }
+
+    @Operation(summary = "Create a new project")
+    @PostMapping
+    public ResponseEntity<ProjectResponse> createProject(@Valid @RequestBody ProjectRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(projectService.createProject(request));
+    }
+
+    @Operation(summary = "Retrieve projects owned by a specific user by owner ID")
+    @GetMapping("/owner/{ownerId}")
+    public ResponseEntity<List<ProjectResponse>> getProjectsByOwner(@PathVariable Integer ownerId) {
+        return ResponseEntity.ok(projectService.getProjectsByOwner(ownerId));
+    }
+}
