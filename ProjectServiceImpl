@@ -1,0 +1,124 @@
+package com.its.projectservice.service;
+
+import com.its.projectservice.dto.*;
+import com.its.projectservice.entity.Project;
+import com.its.projectservice.exception.*;
+import com.its.projectservice.repository.ProjectRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+/**
+ * Business logic for project management.
+ */
+@Service
+public class ProjectServiceImpl implements ProjectService {
+
+    @Autowired
+    private ProjectRepository projectRepository;
+
+    /**
+     * Create: validate dates -> copy DTO to entity -> save -> return with generated ID.
+     */
+    @Override
+    public ProjectResponse createProject(ProjectRequest request) {
+        validateDates(request);
+
+        Project project = new Project();
+        copyRequestToEntity(request, project);
+
+        Project saved = projectRepository.save(project);
+        return mapToResponse(saved);
+    }
+
+    /**
+     * Returns all projects.
+     */
+    @Override
+    public List<ProjectResponse> getAllProjects() {
+        return projectRepository.findAll()
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    /**
+     * Returns one project or throws 404.
+     */
+    @Override
+    public ProjectResponse getProjectById(Integer projectId) {
+        return mapToResponse(findProjectOrThrow(projectId));
+    }
+
+    /**
+     * Update (PUT = full update): project must exist, dates must be valid,
+     * then all fields are replaced with the new values.
+     */
+    @Override
+    public ProjectResponse updateProject(Integer projectId, ProjectRequest request) {
+        Project existing = findProjectOrThrow(projectId);
+        validateDates(request);
+
+        copyRequestToEntity(request, existing);   // keeps the same ID
+
+        // save() on an entity that has an ID -> UPDATE instead of INSERT
+        Project updated = projectRepository.save(existing);
+        return mapToResponse(updated);
+    }
+
+    /**
+     * Delete: project must exist first, otherwise 404.
+     */
+    @Override
+    public void deleteProject(Integer projectId) {
+        Project existing = findProjectOrThrow(projectId);
+        projectRepository.delete(existing);
+    }
+
+    /**
+     * All projects of one owner. Returns an empty list (not an error)
+     * if the owner has no projects.
+     */
+    @Override
+    public List<ProjectResponse> getProjectsByOwner(Integer ownerId) {
+        return projectRepository.findByProjectOwner(ownerId)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    // ---------------- Helper methods ----------------
+
+    // Finds a project by ID or throws ProjectNotFoundException (used by get/update/delete)
+    private Project findProjectOrThrow(Integer projectId) {
+        return projectRepository.findById(projectId)
+                .orElseThrow(() -> new ProjectNotFoundException("Project not found with id: " + projectId));
+    }
+
+    // Business rule: end date cannot be before start date
+    private void validateDates(ProjectRequest request) {
+        if (request.getEndDate().isBefore(request.getStartDate())) {
+            throw new InvalidProjectDatesException("End date cannot be before start date");
+        }
+    }
+
+    // Copies fields from request DTO into entity (shared by create and update)
+    private void copyRequestToEntity(ProjectRequest request, Project project) {
+        project.setProjectName(request.getProjectName());
+        project.setProjectOwner(request.getProjectOwner());
+        project.setStartDate(request.getStartDate());
+        project.setEndDate(request.getEndDate());
+    }
+
+    // Converts entity -> response DTO
+    private ProjectResponse mapToResponse(Project project) {
+        ProjectResponse response = new ProjectResponse();
+        response.setId(project.getId());
+        response.setProjectName(project.getProjectName());
+        response.setProjectOwner(project.getProjectOwner());
+        response.setStartDate(project.getStartDate());
+        response.setEndDate(project.getEndDate());
+        return response;
+    }
+}
