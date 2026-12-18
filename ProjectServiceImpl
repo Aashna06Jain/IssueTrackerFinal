@@ -9,109 +9,79 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-/**
- * Business logic for project management.
- */
 @Service
 public class ProjectServiceImpl implements ProjectService {
 
     @Autowired
     private ProjectRepository projectRepository;
 
-    /**
-     * Create: validate dates -> copy DTO to entity -> save -> return with generated ID.
-     */
+    // Create a new project
     @Override
     public ProjectResponse createProject(ProjectRequest request) {
-        validateDates(request);
+
+        // End date should not be before start date
+        if (request.getEndDate().isBefore(request.getStartDate())) {
+            throw new InvalidProjectDatesException("End date cannot be before start date");
+        }
 
         Project project = new Project();
-        copyRequestToEntity(request, project);
+        project.setProjectName(request.getProjectName());
+        project.setProjectOwner(request.getProjectOwner());
+        project.setStartDate(request.getStartDate());
+        project.setEndDate(request.getEndDate());
 
         Project saved = projectRepository.save(project);
         return mapToResponse(saved);
     }
 
-    /**
-     * Returns all projects.
-     */
+    // Get all projects
     @Override
     public List<ProjectResponse> getAllProjects() {
-        return projectRepository.findAll()
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
+        return projectRepository.findAll().stream().map(this::mapToResponse).toList();
     }
 
-    /**
-     * Returns one project or throws 404.
-     */
+    // Get one project by id
     @Override
     public ProjectResponse getProjectById(Integer projectId) {
-        return mapToResponse(findProjectOrThrow(projectId));
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ProjectNotFoundException("Project not found with id: " + projectId));
+        return mapToResponse(project);
     }
 
-    /**
-     * Update (PUT = full update): project must exist, dates must be valid,
-     * then all fields are replaced with the new values.
-     */
+    // Update an existing project
     @Override
     public ProjectResponse updateProject(Integer projectId, ProjectRequest request) {
-        Project existing = findProjectOrThrow(projectId);
-        validateDates(request);
-
-        copyRequestToEntity(request, existing);   // keeps the same ID
-
-        // save() on an entity that has an ID -> UPDATE instead of INSERT
-        Project updated = projectRepository.save(existing);
-        return mapToResponse(updated);
-    }
-
-    /**
-     * Delete: project must exist first, otherwise 404.
-     */
-    @Override
-    public void deleteProject(Integer projectId) {
-        Project existing = findProjectOrThrow(projectId);
-        projectRepository.delete(existing);
-    }
-
-    /**
-     * All projects of one owner. Returns an empty list (not an error)
-     * if the owner has no projects.
-     */
-    @Override
-    public List<ProjectResponse> getProjectsByOwner(Integer ownerId) {
-        return projectRepository.findByProjectOwner(ownerId)
-                .stream()
-                .map(this::mapToResponse)
-                .toList();
-    }
-
-    // ---------------- Helper methods ----------------
-
-    // Finds a project by ID or throws ProjectNotFoundException (used by get/update/delete)
-    private Project findProjectOrThrow(Integer projectId) {
-        return projectRepository.findById(projectId)
+        Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new ProjectNotFoundException("Project not found with id: " + projectId));
-    }
 
-    // Business rule: end date cannot be before start date
-    private void validateDates(ProjectRequest request) {
         if (request.getEndDate().isBefore(request.getStartDate())) {
             throw new InvalidProjectDatesException("End date cannot be before start date");
         }
-    }
 
-    // Copies fields from request DTO into entity (shared by create and update)
-    private void copyRequestToEntity(ProjectRequest request, Project project) {
         project.setProjectName(request.getProjectName());
         project.setProjectOwner(request.getProjectOwner());
         project.setStartDate(request.getStartDate());
         project.setEndDate(request.getEndDate());
+
+        // project already has an id, so save() will update it
+        return mapToResponse(projectRepository.save(project));
     }
 
-    // Converts entity -> response DTO
+    // Delete a project
+    @Override
+    public void deleteProject(Integer projectId) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ProjectNotFoundException("Project not found with id: " + projectId));
+        projectRepository.delete(project);
+    }
+
+    // Get all projects of one owner
+    @Override
+    public List<ProjectResponse> getProjectsByOwner(Integer ownerId) {
+        return projectRepository.findByProjectOwner(ownerId).stream().map(this::mapToResponse).toList();
+    }
+
+    // Convert Project entity to ProjectResponse
     private ProjectResponse mapToResponse(Project project) {
         ProjectResponse response = new ProjectResponse();
         response.setId(project.getId());
