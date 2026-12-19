@@ -1,0 +1,23 @@
+spring.application.name=api-gateway
+# Single entry point for all clients
+server.port=8080
+
+# Gateway registers with Eureka and uses it to find the services
+eureka.client.service-url.defaultZone=http://localhost:8761/eureka/
+eureka.instance.prefer-ip-address=true
+
+# ---------- Routes ----------
+# Route 1: any request starting with /api/users goes to USER-SERVICE
+spring.cloud.gateway.server.webmvc.routes[0].id=user-service
+spring.cloud.gateway.server.webmvc.routes[0].uri=lb://user-service
+spring.cloud.gateway.server.webmvc.routes[0].predicates[0]=Path=/api/users/**
+
+# Route 2: /api/projects/** goes to PROJECT-SERVICE
+spring.cloud.gateway.server.webmvc.routes[1].id=project-service
+spring.cloud.gateway.server.webmvc.routes[1].uri=lb://project-service
+spring.cloud.gateway.server.webmvc.routes[1].predicates[0]=Path=/api/projects/**
+
+# Route 3: /api/issues/** goes to ISSUE-SERVICE
+spring.cloud.gateway.server.webmvc.routes[2].id=issue-service
+spring.cloud.gateway.server.webmvc.routes[2].uri=lb://issue-service
+spring.cloud.gateway.server.webmvc.routes[2].predicates[0]=Path=/api/issues/**
