@@ -102,3 +102,27 @@ public class UserServiceImpl implements UserService {
         return response;
     }
 }
+
+@Override
+    public List<ProjectDTO> getProjectsByUser(Integer userId) {
+
+        // 1. Check the user exists in our own database
+        if (!userRepository.existsById(userId)) {
+            throw new UserNotFoundException("User not found with id: " + userId);
+        }
+
+        // 2. Build the URL using the Eureka name, not localhost:8082
+        String url = "http://PROJECT-SERVICE/api/projects/owner/" + userId;
+
+        try {
+            // 3. Call Project Service; JSON array is converted into ProjectDTO[]
+            ProjectDTO[] projects = restTemplate.getForObject(url, ProjectDTO[].class);
+
+            // 4. Convert the array into a List and return
+            return Arrays.asList(projects);
+
+        } catch (RestClientException | IllegalStateException e) {
+            // Project Service is down or not registered in Eureka
+            throw new ServiceUnavailableException("Project Service is not available. Please try again later.");
+        }
+    }
