@@ -126,3 +126,22 @@ public class UserServiceImpl implements UserService {
             throw new ServiceUnavailableException("Project Service is not available. Please try again later.");
         }
     }
+
+
+@Override
+    public List<IssueDTO> getIssuesByUser(Integer userId) {
+
+        // 1. Check the user exists in our own database
+        if (!userRepository.existsById(userId)) {
+            throw new UserNotFoundException("User not found with id: " + userId);
+        }
+
+        try {
+            // 2. Just call the method - Feign makes the HTTP call to Issue Service
+            return issueClient.getIssuesByAssignee(userId);
+
+        } catch (FeignException e) {
+            // Issue Service is down, not registered, or returned an error
+            throw new ServiceUnavailableException("Issue Service is not available. Please try again later.");
+        }
+    }
