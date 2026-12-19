@@ -92,3 +92,21 @@ public class ProjectServiceImpl implements ProjectService {
         return response;
     }
 }
+
+@Override
+    public List<IssueDTO> getIssuesByProject(Integer projectId) {
+
+        // 1. Check the project exists in our own database
+        if (!projectRepository.existsById(projectId)) {
+            throw new ProjectNotFoundException("Project not found with id: " + projectId);
+        }
+
+        try {
+            // 2. Feign makes the HTTP call to Issue Service
+            return issueClient.getIssuesByProject(projectId);
+
+        } catch (FeignException e) {
+            // Issue Service is down or not registered in Eureka
+            throw new ServiceUnavailableException("Issue Service is not available. Please try again later.");
+        }
+    }
